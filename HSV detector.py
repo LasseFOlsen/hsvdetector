@@ -4,6 +4,7 @@ import os
 import openpyxl
 from openpyxl.styles import Font
 import glob
+import re
 
 # Main function containing the backbone of the program
 def main():
@@ -12,6 +13,15 @@ def main():
     print("+-------------------------------+")
     dataset_path = r"D:\Uni\AI programmering\P0data"
     image_files = glob.glob(os.path.join(dataset_path, "*.jpg"))
+    
+    # Sort image files numerically by extracting the number from the filename
+    def get_image_number(filename):
+        # Extract the numeric part (e.g., "3" from "3.jpg")
+        base = os.path.basename(filename).split(".")[0]
+        # Convert to integer, handling non-numeric cases safely
+        return int(re.search(r'\d+', base).group()) if re.search(r'\d+', base) else float('inf')
+    
+    image_files = sorted(image_files, key=get_image_number)
     
     # Create an Excel workbook
     wb = openpyxl.Workbook()
@@ -32,12 +42,22 @@ def main():
         image_name = os.path.basename(image_path).split(".")[0]
         ws = wb.create_sheet(title=image_name)
         
+        # Define fonts (try Aptos Narrow, fallback to Arial Narrow)
+        try:
+            aptos_font = Font(name="Aptos Narrow", bold=True)
+            aptos_font_regular = Font(name="Aptos Narrow")
+            print(f"Using font: Aptos Narrow")
+        except Exception as e:
+            print(f"Warning: Could not use Aptos Narrow ({e}). Falling back to Arial Narrow.")
+            aptos_font = Font(name="Arial Narrow", bold=True)
+            aptos_font_regular = Font(name="Arial Narrow")
+        
         # Write header row
         headers = ["Tile Position", "H", "S", "V"]
         for col, header in enumerate(headers, start=1):
             cell = ws.cell(row=1, column=col)
             cell.value = header
-            cell.font = Font(bold=True)
+            cell.font = aptos_font  # Bold font for headers
         
         # Write tile data
         row_idx = 2
@@ -45,11 +65,15 @@ def main():
         for y, row in enumerate(tiles):
             for x, tile in enumerate(row):
                 hue, saturation, value = get_terrain(tile)
-                ws.cell(row=row_idx, column=1).value = f"({x}, {y})"
-                ws.cell(row=row_idx, column=1).font = Font(bold=True)  # Bold Tile Position
-                ws.cell(row=row_idx, column=2).value = round(hue, 1)
-                ws.cell(row=row_idx, column=3).value = round(saturation, 1)
-                ws.cell(row=row_idx, column=4).value = round(value, 1)
+                # Tile Position (bold)
+                cell = ws.cell(row=row_idx, column=1)
+                cell.value = f"({x}, {y})"
+                cell.font = aptos_font  # Bold font for Tile Position
+                # HSV values (regular)
+                for col, val in enumerate([hue, saturation, value], start=2):
+                    cell = ws.cell(row=row_idx, column=col)
+                    cell.value = round(val, 1)
+                    cell.font = aptos_font_regular  # Regular font for HSV
                 print(f"({x}, {y})/{hue:.1f}/{saturation:.1f}/{value:.1f}")
                 row_idx += 1
     
